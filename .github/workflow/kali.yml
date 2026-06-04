@@ -1,0 +1,52 @@
+name: Kali Linux Remote Desktop via Ngrok
+
+on: 
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    # تشغيل بيئة كالي الرسمية
+    container:
+      image: kalilinux/kali-rolling:latest
+      options: --user root
+
+    steps:
+      # 1. تحديث النظام وتثبيت الواجهة الرسومية والأدوات الأساسية
+      - name: Install Kali GUI and Remote Desktop
+        run: |
+          apt-get update
+          # تثبيت أدوات الشبكة، واجهة XFCE الخفيفة، وخادم Remote Desktop (xrdp)
+          ENV=noninteractive apt-get install -y wget curl xfce4 xfce4-goodies xrdp dbus-x11
+
+      # 2. إعداد مستخدم للاتصال وتعيين كلمة مرور له
+      - name: Configure Linux User
+        run: |
+          # تغيير كلمة مرور مستخدم root (أو يمكنك إنشاء مستخدم جديد)
+          echo "root:Namatoda512" | chpasswd
+          
+          # إعداد نظام xrdp ليعمل مع واجهة XFCE تلقائياً
+          echo "xfce4-session" > ~/.xsession
+          systemctl enable xrdp --now || service xrdp start
+
+      # 3. تحميل وتثبيت أداة Ngrok المخصصة لـ Linux AMD64
+      - name: Download and Extract Ngrok
+        run: |
+          wget https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz
+          tar -xvzf ngrok-v3-stable-linux-amd64.tgz
+          mv ngrok /usr/local/bin/
+
+      # 4. تفعيل حساب Ngrok باستخدام الـ Token المخزن في Secrets
+      - name: Authenticate Ngrok
+        run: ngrok config add-authtoken $NGROK_AUTH_TOKEN
+        env:
+          NGROK_AUTH_TOKEN: ${{ secrets.NGROK_AUTH_TOKEN }}
+
+      # 5. فتح النفق لبروتوكول RDP (المنفذ الافتراضي في لينكس لـ xrdp هو 3389)
+      - name: Create Ngrok Tunnel
+        run: |
+          echo "=== جاري تشغيل النفق... تفقد حسابك في موقع Ngrok للحصول على الرابط ==="
+          ngrok tcp 3389
